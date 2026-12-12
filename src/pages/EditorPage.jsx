@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Navigate, useParams } from "react-router-dom";
 
@@ -111,6 +111,47 @@ function removeUntouchedStarter(files) {
   }
 
   return result;
+}
+
+// Locks the browser page itself (html + body) while the editor is open, so
+// nothing can scroll and no white body background shows below the workspace.
+// Only the editor / preview scroll inside their own panels.
+// It is undone when leaving the editor, so "My Projects" still scrolls normally.
+function useLockPageScroll(background) {
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+
+    const previous = {
+      htmlOverflow: html.style.overflow,
+      htmlOverscroll: html.style.overscrollBehavior,
+      htmlBackground: html.style.background,
+      bodyOverflow: body.style.overflow,
+      bodyOverscroll: body.style.overscrollBehavior,
+      bodyBackground: body.style.background,
+    };
+
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    html.style.background = background;
+
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    body.style.background = background;
+
+    // In case the page was already scrolled before opening the editor
+    window.scrollTo(0, 0);
+
+    return () => {
+      html.style.overflow = previous.htmlOverflow;
+      html.style.overscrollBehavior = previous.htmlOverscroll;
+      html.style.background = previous.htmlBackground;
+
+      body.style.overflow = previous.bodyOverflow;
+      body.style.overscrollBehavior = previous.bodyOverscroll;
+      body.style.background = previous.bodyBackground;
+    };
+  }, [background]);
 }
 
 // Main Editor Page
@@ -234,6 +275,9 @@ function EditorWorkspace({ projectId, projectFiles, theme, onImport }) {
 
   const isMobile = viewport === "mobile";
   const sideBySide = viewport === "desktop" || viewport === "laptop";
+
+  // No page scroll in the editor, and the page background matches the theme
+  useLockPageScroll(themes[theme].vars["--bg"]);
 
   // Phones show one panel at a time
   const [mobilePanel, setMobilePanel] = useState("code");
@@ -361,14 +405,14 @@ function EditorWorkspace({ projectId, projectFiles, theme, onImport }) {
   );
 
   // On phones only the selected panel is shown (the other stays mounted)
-  const codeClass = isMobile && mobilePanel !== "code" ? "hidden" : "flex";
+  const hideCode = isMobile && mobilePanel !== "code";
   const previewClass =
     isMobile && mobilePanel !== "preview" ? "hidden" : "flex";
 
   return (
     <div
       style={themes[theme].vars}
-      className="flex h-dvh flex-col overflow-hidden bg-(--bg) text-(--text)"
+      className="fixed inset-0 flex flex-col overflow-hidden bg-(--bg) text-(--text)"
     >
       <Header onMenuClick={openNav} onRun={handleRun} />
 
@@ -400,7 +444,11 @@ function EditorWorkspace({ projectId, projectFiles, theme, onImport }) {
                 onFileSelect={handleFileSelect}
               />
 
-              <EditorPanel className={codeClass} />
+              {/* "contents" = wrapper does not affect the layout.
+                  "hidden" = the whole editor is hidden on the Output tab (phones). */}
+              <div className={hideCode ? "hidden" : "contents"}>
+                <EditorPanel className="flex" />
+              </div>
 
               <PreviewPanel className={previewClass} />
             </SandpackLayout>

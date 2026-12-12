@@ -97,6 +97,9 @@ const isVisibleFile = (files, path) => files[path] && !files[path].hidden;
 const hasJsEntry = (files) =>
   JS_ENTRIES.some((path) => isVisibleFile(files, path));
 
+const hasRootHtml = (files) =>
+  Object.keys(files).some((path) => ROOT_HTML.test(path));
+
 // Plain HTML site: has /index.html and no JS entry file
 function isStaticProject(files) {
   return Boolean(isVisibleFile(files, "/index.html")) && !hasJsEntry(files);
@@ -104,11 +107,9 @@ function isStaticProject(files) {
 
 // Does this upload bring its own runnable project (HTML page or own JS entry)?
 function bringsOwnProject(incoming) {
-  const paths = Object.keys(incoming);
-
   return (
-    paths.some((path) => ROOT_HTML.test(path)) ||
-    paths.some((path) => OWN_ENTRIES.includes(path))
+    hasRootHtml(incoming) ||
+    Object.keys(incoming).some((path) => OWN_ENTRIES.includes(path))
   );
 }
 
@@ -147,8 +148,9 @@ function EditorPage() {
   const projectFiles = currentProject?.files || initialFiles;
 
   // Folder / ZIP ("replace") removes every old file, including starter code.
-  // Files ("merge") add to the project, and drop the untouched starter files
-  // when the upload is a runnable page/project.
+  // Files ("merge") add to the project. Special cases for merge:
+  //  - untouched starter files are dropped when the upload is runnable
+  //  - an HTML page uploaded into a JS project can replace the project (asks first)
   // Returns a message string, or nothing on plain success.
   function handleImport(newFiles, mode) {
     if (!currentProject) {
@@ -178,9 +180,26 @@ function EditorPage() {
       merged = removeUntouchedStarter(merged);
     }
 
+    // 2. HTML page uploaded into a project that has its own JS app:
+    //    both cannot run together, so offer to replace the project
+    if (
+      mode === "merge" &&
+      hasRootHtml(newFiles) &&
+      !hasJsEntry(newFiles) &&
+      hasJsEntry(merged)
+    ) {
+      const confirmed = window.confirm(
+        "This project already has its own JavaScript app, so an HTML page cannot run next to it. Replace the whole project with the uploaded HTML page? All current files will be deleted.",
+      );
+
+      if (!confirmed) return "Import cancelled (HTML page was not added)";
+
+      merged = { ...newFiles };
+    }
+
     let note = "";
 
-    // 2. No JS entry left -> this is an HTML project. Preview needs /index.html.
+    // 3. No JS entry left -> this is an HTML project. Preview needs /index.html.
     if (!hasJsEntry(merged)) {
       if (!merged["/index.html"]) {
         const htmlPath =

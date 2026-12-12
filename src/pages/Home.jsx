@@ -12,7 +12,7 @@ function Home() {
   return (
     <div className="min-h-screen bg-[#0c0e12] text-white">
       {/* Header */}
-      <header className="flex h-16 items-center justify-between border-b border-white/10 px-6">
+      <header className="flex h-16 items-center justify-between gap-3 border-b border-white/10 px-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
           <Code2 size={24} />
 
@@ -23,7 +23,7 @@ function Home() {
 
         <button
           onClick={openCreateProjectModal}
-          className="flex items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-gray-200"
+          className="flex shrink-0 items-center gap-2 rounded-md bg-white px-3 py-2 text-sm font-semibold text-black transition hover:bg-gray-200 sm:px-4"
         >
           <Plus size={16} />
           New Project
@@ -31,11 +31,11 @@ function Home() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-6 py-12">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <div>
           <p className="text-sm text-gray-400">WORKSPACE</p>
 
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
             Welcome to CodeSpace
           </h1>
 
@@ -45,7 +45,7 @@ function Home() {
         </div>
 
         {/* Projects */}
-        <section className="mt-12">
+        <section className="mt-8 sm:mt-12">
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-lg font-semibold">My Projects</h2>
 
@@ -55,7 +55,7 @@ function Home() {
           </div>
 
           {projects.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
               {projects.map((project) => (
                 <ProjectCard key={project.id} project={project} />
               ))}
@@ -63,7 +63,7 @@ function Home() {
           ) : (
             <button
               onClick={openCreateProjectModal}
-              className="group flex min-h-64 w-full flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/2 transition hover:border-white/40 hover:bg-white/4"
+              className="group flex min-h-64 w-full flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/2 px-4 transition hover:border-white/40 hover:bg-white/4"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10">
                 <FolderCode size={24} className="text-gray-300" />
@@ -73,7 +73,7 @@ function Home() {
                 Create your first project
               </h3>
 
-              <p className="mt-2 text-xs text-gray-500">
+              <p className="mt-2 text-center text-xs text-gray-500">
                 Start coding directly in your browser.
               </p>
 

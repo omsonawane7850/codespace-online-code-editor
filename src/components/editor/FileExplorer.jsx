@@ -9,6 +9,7 @@ import {
   Folder,
   ChevronRight,
   ChevronDown,
+  X,
 } from "lucide-react";
 
 import { useSandpack } from "@codesandbox/sandpack-react";
@@ -24,7 +25,7 @@ import {
 } from "../../utils/importFilters";
 
 const iconButtonClass =
-  "relative cursor-pointer rounded p-1.5 text-(--muted) transition hover:bg-(--hover) hover:text-(--text)";
+  "relative cursor-pointer rounded p-2 text-(--muted) transition hover:bg-(--hover) hover:text-(--text) lg:p-1.5";
 
 // Builds a nested tree from flat paths, skipping hidden files
 function buildTree(files) {
@@ -76,7 +77,7 @@ function TreeNode({
               type="button"
               onClick={() => toggle(folderPath)}
               style={{ paddingLeft: 8 + depth * 12 }}
-              className="flex w-full items-center gap-1.5 rounded py-1 pr-2 text-left text-xs text-(--muted) transition hover:bg-(--hover) hover:text-(--text)"
+              className="flex w-full items-center gap-1.5 rounded py-2 pr-2 text-left text-xs text-(--muted) transition hover:bg-(--hover) hover:text-(--text) lg:py-1"
             >
               {isCollapsed ? (
                 <ChevronRight size={13} />
@@ -108,7 +109,7 @@ function TreeNode({
           type="button"
           onClick={() => onOpen(file.path)}
           style={{ paddingLeft: 8 + depth * 12 + 14 }}
-          className={`flex w-full items-center gap-1.5 rounded py-1 pr-2 text-left text-xs transition ${
+          className={`flex w-full items-center gap-1.5 rounded py-2 pr-2 text-left text-xs transition lg:py-1 ${
             activeFile === file.path
               ? "bg-(--active) text-(--text)"
               : "text-(--muted) hover:bg-(--hover) hover:text-(--text)"
@@ -124,7 +125,8 @@ function TreeNode({
 
 // onImport(newFiles, "replace" | "merge") is handled by EditorPage.
 // It returns a message string if the import did not happen.
-function FileExplorer({ onImport }) {
+// open / onClose / onFileSelect control the slide-in drawer (below 1024px).
+function FileExplorer({ onImport, open = false, onClose, onFileSelect }) {
   const { sandpack } = useSandpack();
 
   const statusTimerRef = useRef(null);
@@ -135,6 +137,19 @@ function FileExplorer({ onImport }) {
   useEffect(() => {
     return () => clearTimeout(statusTimerRef.current);
   }, []);
+
+  // Escape closes the drawer
+  useEffect(() => {
+    if (!open) return;
+
+    function handleKey(event) {
+      if (event.key === "Escape") onClose?.();
+    }
+
+    window.addEventListener("keydown", handleKey);
+
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open, onClose]);
 
   const tree = useMemo(() => buildTree(sandpack.files), [sandpack.files]);
 
@@ -272,90 +287,117 @@ function FileExplorer({ onImport }) {
   }
 
   return (
-    <aside className="flex min-h-0 w-48 shrink-0 flex-col self-stretch overflow-hidden border-r border-(--border) bg-(--sidebar)">
-      {/* Explorer Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-(--border) px-3">
-        <div className="flex items-center gap-2">
-          <FolderOpen size={15} />
-
-          <span className="text-xs font-medium">Explorer</span>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {/* Import Files (add only) */}
-          <label title="Import Files" className={iconButtonClass}>
-            <Upload size={15} />
-
-            <input
-              type="file"
-              multiple
-              onClick={resetValue}
-              onChange={handleImport}
-              className="sr-only"
-            />
-          </label>
-
-          {/* Import Folder (replaces project) */}
-          <label
-            title="Import Folder (replaces project)"
-            className={iconButtonClass}
-          >
-            <FolderUp size={15} />
-
-            <input
-              type="file"
-              multiple
-              webkitdirectory=""
-              directory=""
-              onClick={resetValue}
-              onChange={handleImport}
-              className="sr-only"
-            />
-          </label>
-
-          {/* Import ZIP (replaces project) */}
-          <label
-            title="Import ZIP (replaces project)"
-            className={iconButtonClass}
-          >
-            <FileArchive size={15} />
-
-            <input
-              type="file"
-              accept=".zip,application/zip"
-              onClick={resetValue}
-              onChange={handleZipImport}
-              className="sr-only"
-            />
-          </label>
-        </div>
-      </div>
-
-      {/* Import Status */}
-      {importStatus && (
-        <div className="shrink-0 border-b border-(--border) px-3 py-2 text-[10px] text-(--muted)">
-          {importStatus}
-        </div>
+    <>
+      {/* Backdrop (drawer mode only) */}
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+          onClick={onClose}
+        />
       )}
 
-      {/* File Tree (hidden files are never shown) */}
-      <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-        <div className="w-max min-w-full p-2">
-          <TreeNode
-            node={tree}
-            depth={0}
-            parentPath=""
-            collapsed={collapsed}
-            toggle={toggleFolder}
-            activeFile={sandpack.activeFile}
-            onOpen={(path) => sandpack.openFile(path)}
-          />
-        </div>
-      </div>
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex min-h-0 w-72 max-w-[85vw] shrink-0 flex-col overflow-hidden border-r border-(--border) bg-(--sidebar) transition-transform duration-200 lg:static lg:z-auto lg:w-48 lg:max-w-none lg:translate-x-0 lg:self-stretch xl:w-56 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        {/* Explorer Header */}
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-(--border) px-3">
+          <div className="flex items-center gap-2">
+            <FolderOpen size={15} />
 
-      {/* Dependencies */}
-      <DependencyManager />
-    </aside>
+            <span className="text-xs font-medium">Explorer</span>
+          </div>
+
+          <div className="flex items-center gap-0.5 lg:gap-1">
+            {/* Import Files (add only) */}
+            <label title="Import Files" className={iconButtonClass}>
+              <Upload size={15} />
+
+              <input
+                type="file"
+                multiple
+                onClick={resetValue}
+                onChange={handleImport}
+                className="sr-only"
+              />
+            </label>
+
+            {/* Import Folder (replaces project) */}
+            <label
+              title="Import Folder (replaces project)"
+              className={iconButtonClass}
+            >
+              <FolderUp size={15} />
+
+              <input
+                type="file"
+                multiple
+                webkitdirectory=""
+                directory=""
+                onClick={resetValue}
+                onChange={handleImport}
+                className="sr-only"
+              />
+            </label>
+
+            {/* Import ZIP (replaces project) */}
+            <label
+              title="Import ZIP (replaces project)"
+              className={iconButtonClass}
+            >
+              <FileArchive size={15} />
+
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                onClick={resetValue}
+                onChange={handleZipImport}
+                className="sr-only"
+              />
+            </label>
+
+            {/* Close drawer (hidden on large screens) */}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close files"
+              className="rounded p-2 text-(--muted) transition hover:bg-(--hover) hover:text-(--text) lg:hidden"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* Import Status */}
+        {importStatus && (
+          <div className="shrink-0 border-b border-(--border) px-3 py-2 text-[10px] text-(--muted)">
+            {importStatus}
+          </div>
+        )}
+
+        {/* File Tree (hidden files are never shown) */}
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+          <div className="w-max min-w-full p-2">
+            <TreeNode
+              node={tree}
+              depth={0}
+              parentPath=""
+              collapsed={collapsed}
+              toggle={toggleFolder}
+              activeFile={sandpack.activeFile}
+              onOpen={(path) => {
+                sandpack.openFile(path);
+                onFileSelect?.();
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Dependencies */}
+        <DependencyManager />
+      </aside>
+    </>
   );
 }
 

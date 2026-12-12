@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { Navigate, useParams } from "react-router-dom";
 
@@ -29,6 +29,7 @@ import {
 
 import { useTheme } from "../hooks/useTheme";
 import { useProjects } from "../hooks/useProjects";
+import { useViewport } from "../hooks/useViewport";
 
 // Files that Sandpack's "react" template injects on its own.
 // Any of these that the project does not really own gets hidden.
@@ -74,20 +75,6 @@ const providerStyle = {
   minHeight: 0,
   width: "100%",
   height: "auto",
-};
-
-const layoutStyle = {
-  display: "flex",
-  flexWrap: "nowrap",
-  flex: 1,
-  minHeight: 0,
-  width: "100%",
-  border: "none",
-  borderRadius: 0,
-  gap: "1px",
-  background: "var(--border)",
-  overflowX: "auto",
-  overflowY: "hidden",
 };
 
 const codeOf = (file) => (typeof file === "string" ? file : (file?.code ?? ""));
@@ -242,6 +229,35 @@ function EditorPage() {
 
 // Editor Workspace
 function EditorWorkspace({ projectId, projectFiles, theme, onImport }) {
+  // Screen size: "desktop" (1280+) | "laptop" (1024+) | "tablet" (768+) | "mobile"
+  const viewport = useViewport();
+
+  const isMobile = viewport === "mobile";
+  const sideBySide = viewport === "desktop" || viewport === "laptop";
+
+  // Phones show one panel at a time
+  const [mobilePanel, setMobilePanel] = useState("code");
+
+  // Drawers (sidebar below 1280px, file explorer below 1024px)
+  const [navOpen, setNavOpen] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(false);
+
+  const openNav = useCallback(() => setNavOpen(true), []);
+  const closeNav = useCallback(() => setNavOpen(false), []);
+  const openExplorer = useCallback(() => setExplorerOpen(true), []);
+  const closeExplorer = useCallback(() => setExplorerOpen(false), []);
+
+  // After picking a file: close the drawer and go back to the code
+  const handleFileSelect = useCallback(() => {
+    setExplorerOpen(false);
+    setMobilePanel("code");
+  }, []);
+
+  // Autorun is on, so "Run" just brings the output into view on phones
+  const handleRun = useCallback(() => {
+    if (isMobile) setMobilePanel("preview");
+  }, [isMobile]);
+
   // Project files with old starter-template leftovers removed
   const [cleanFiles] = useState(() =>
     stripTemplateLeftovers(
@@ -326,18 +342,45 @@ function EditorWorkspace({ projectId, projectFiles, theme, onImport }) {
     [editorState, tailwind],
   );
 
+  // Row on laptop/desktop, stacked (editor above preview) on tablet and phone
+  const layoutStyle = useMemo(
+    () => ({
+      display: "flex",
+      flexDirection: sideBySide ? "row" : "column",
+      flexWrap: "nowrap",
+      flex: 1,
+      minHeight: 0,
+      width: "100%",
+      border: "none",
+      borderRadius: 0,
+      gap: "1px",
+      background: "var(--border)",
+      overflow: "hidden",
+    }),
+    [sideBySide],
+  );
+
+  // On phones only the selected panel is shown (the other stays mounted)
+  const codeClass = isMobile && mobilePanel !== "code" ? "hidden" : "flex";
+  const previewClass =
+    isMobile && mobilePanel !== "preview" ? "hidden" : "flex";
+
   return (
     <div
       style={themes[theme].vars}
-      className="flex h-screen flex-col overflow-hidden bg-(--bg) text-(--text)"
+      className="flex h-dvh flex-col overflow-hidden bg-(--bg) text-(--text)"
     >
-      <Header />
+      <Header onMenuClick={openNav} onRun={handleRun} />
 
       <div className="flex min-h-0 flex-1">
-        <Sidebar />
+        <Sidebar open={navOpen} onClose={closeNav} />
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <WorkspaceToolbar />
+          <WorkspaceToolbar
+            onToggleExplorer={openExplorer}
+            mobilePanel={mobilePanel}
+            onMobilePanelChange={setMobilePanel}
+          />
 
           <SandpackProvider
             template={isStatic ? "static" : "react"}
@@ -350,11 +393,16 @@ function EditorWorkspace({ projectId, projectFiles, theme, onImport }) {
             <ProjectFilesSync projectId={projectId} />
 
             <SandpackLayout style={layoutStyle}>
-              <FileExplorer onImport={onImport} />
+              <FileExplorer
+                onImport={onImport}
+                open={explorerOpen}
+                onClose={closeExplorer}
+                onFileSelect={handleFileSelect}
+              />
 
-              <EditorPanel />
+              <EditorPanel className={codeClass} />
 
-              <PreviewPanel />
+              <PreviewPanel className={previewClass} />
             </SandpackLayout>
           </SandpackProvider>
 
